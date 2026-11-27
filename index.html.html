@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Đảo Sinh Tồn - Battle Royale</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;font-family:Arial,sans-serif;touch-action:none}#game{position:fixed;inset:0}
+#hud{position:fixed;inset:0;color:#fff;pointer-events:none;text-shadow:0 2px 3px #000;font-weight:bold}
+.top{position:absolute;top:max(9px,env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.box{background:#101820bb;border:1px solid #ffffff55;border-radius:8px;padding:7px 9px;font-size:12px}
+#hpbg{width:112px;height:8px;background:#542b2b;margin-top:5px;border-radius:8px;overflow:hidden}#hp{height:100%;width:100%;background:#4bd66b}
+#zone{position:absolute;top:68px;left:50%;transform:translateX(-50%);background:#162331bb;padding:5px 9px;border-radius:6px;font-size:11px;white-space:nowrap}
+#toast{position:absolute;top:25%;left:0;right:0;text-align:center;font-size:20px;color:#ffe58a}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff}#cross:before{width:2px;height:18px;left:9px}#cross:after{height:2px;width:18px;top:8px}
+#joy{position:absolute;left:20px;bottom:30px;width:130px;height:130px;border:2px solid #ffffff66;background:#ffffff20;border-radius:50%;pointer-events:auto}
+#stick{position:absolute;width:52px;height:52px;left:37px;top:37px;border-radius:50%;background:#ffffff99;border:2px solid #fff}
+.btn{position:absolute;right:22px;border:2px solid #ffffffaa;border-radius:50%;background:#172431cc;color:white;font-weight:900;pointer-events:auto;width:64px;height:64px}
+#fire{width:82px;height:82px;bottom:42px;background:#ad3829e8}#jump{bottom:140px;right:28px}#reload{bottom:211px;right:91px;width:52px;height:52px;font-size:11px}#med{bottom:118px;right:105px;width:48px;height:48px;font-size:10px}
+#hint{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:10px;color:#eee}
+#start{position:fixed;inset:0;z-index:4;background:linear-gradient(145deg,#172b38ee,#0c151fee);display:flex;align-items:center;justify-content:center;color:white;text-align:center;padding:25px}
+.card{max-width:390px}.card h1{font-size:28px;margin:0 0 5px;color:#ffd46c}.card p{font-size:14px;line-height:1.5;color:#d9e4ec}
+#play{border:0;border-radius:9px;padding:15px 35px;background:#f2a52b;color:#211506;font-size:17px;font-weight:900}
+#lootmsg{position:absolute;bottom:175px;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap}
+#charrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.char{border:2px solid #ffffff55;border-radius:10px;padding:8px 10px;background:#263b4acc;color:#fff;font-weight:bold}
+.char.active{border-color:#ffd15a;background:#72521bcc}
+#dropnote{font-size:12px;color:#ffdf8c}
+</style></head><body>
+<div id="game"></div><div id="hud">
+<div class="top"><div class="box">SINH TỒN • ĐẢO QUÂN SỰ<div id="hpbg"><div id="hp"></div></div><span id="hpnum">HP 200</span></div><div class="box" id="stats">CÒN SỐNG: 9<br>HẠ GỤC: 0</div><div class="box" id="weapon">AK<br>30/120</div></div>
+<div id="zone">VÒNG BO: 90 giây</div><div id="toast"></div><div id="cross"></div><div id="lootmsg">Đi qua vật phẩm để nhặt</div><div id="hint">Joystick trái: di chuyển • Vuốt màn hình: xoay camera • BẮN: khai hỏa</div>
+</div><div id="joy"><div id="stick"></div></div><button class="btn" id="fire">BẮN</button><button class="btn" id="jump">NHẢY</button><button class="btn" id="reload">NẠP ĐẠN</button><button class="btn" id="med">TÚI CỨU</button>
+<div id="start"><div class="card"><h1>ĐẢO SINH TỒN</h1><p>SẢNH CHỜ • CHỌN NHÂN VẬT</p>
+<div id="charrow"><button class="char active" data-color="#506544">LÍNH ĐẶC NHIỆM</button><button class="char" data-color="#395f82">ĐẶC CÔNG</button><button class="char" data-color="#78613e">XẠ THỦ</button></div>
+<p id="dropnote">Chọn nhân vật rồi nhấn bắt đầu. Bạn sẽ nhảy dù xuống hòn đảo.</p>
+<p><b>Chế độ thử nghiệm:</b> 1 người chơi + 8 bot. Không phải Free Fire chính thức.</p><button id="play">BẮT ĐẦU TRẬN</button></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fc4d5);scene.fog=new THREE.Fog(0x8fc4d5,55,145);
+const camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,220);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.querySelector('#game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f1ff,0x55633c,2));let sun=new THREE.DirectionalLight(0xffedc8,2.2);sun.position.set(-30,55,25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.9});
+const green=M(0x658d4b),sand=M(0xd7c18b),sea=M(0x277c9a),concrete=M(0x777f7d),roof=M(0x515e61),tree=M(0x2d653b),wood=M(0x68472e),uniform=M(0x506544),enemyMat=M(0x934638),skin=M(0xd4a078),gunmat=M(0x20282b),gold=M(0xf0bd35);
+function mesh(geo,mat,x,y,z){let o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+mesh(new THREE.PlaneGeometry(250,250),sea,0,-1,0).rotation.x=-Math.PI/2;
+mesh(new THREE.CylinderGeometry(54,58,2,64),sand,0,-.1,0);mesh(new THREE.CylinderGeometry(49,53,1.5,64),green,0,.45,0);
+// base buildings and landing strip
+mesh(new THREE.BoxGeometry(9,.15,65),M(0x41494a),0,1,-5);
+for(let z=-34;z<24;z+=6)mesh(new THREE.BoxGeometry(.22,.03,2.4),M(0xe4dfc8),0,1.1,z);
+for(let [x,z] of [[-19,-16],[18,-19],[-20,17],[20,18],[0,-38]]){mesh(new THREE.BoxGeometry(8,4,7),concrete,x,2,z);mesh(new THREE.BoxGeometry(8.5,.5,7.5),roof,x,4.2,z);mesh(new THREE.BoxGeometry(1.2,2,.15),M(0x263b49),x,1.2,z+3.56)}
+// towers
+for(let [x,z] of [[-29,-7],[29,-7],[-28,28],[28,28]]){mesh(new THREE.BoxGeometry(2,8,2),concrete,x,4,z);mesh(new THREE.BoxGeometry(4.5,.5,4.5),roof,x,8.3,z)}
+for(let i=0;i<58;i++){let a=i*2.4,r=17+(i%9)*3,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<8&&z<18&&z>-42)continue;mesh(new THREE.CylinderGeometry(.18,.25,2,7),wood,x,1,z);mesh(new THREE.ConeGeometry(1.8,4,7),tree,x,3.7,z)}
+// Máy bay vận tải trang trí trên bầu trời
+let plane=new THREE.Group();scene.add(plane);let fus=new THREE.Mesh(new THREE.BoxGeometry(.9,.8,8),M(0x46535a));plane.add(fus);let wing=new THREE.Mesh(new THREE.BoxGeometry(10,.25,1.7),M(0x64717a));plane.add(wing);plane.position.set(-30,35,-20);plane.rotation.y=.55;
+// player model
+const player=new THREE.Group();scene.add(player);
+let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.46,.85,4,8),uniform);torso.position.y=1.25;player.add(torso);
+let head=new THREE.Mesh(new THREE.SphereGeometry(.29,12,10),skin);head.position.y=2.03;player.add(head);
+let rifle=new THREE.Mesh(new THREE.BoxGeometry(.15,.15,1.1),gunmat);rifle.position.set(.4,1.5,-.65);player.add(rifle);player.position.set(0,24,24);
+let parachute=new THREE.Group();player.add(parachute);parachute.position.y=4.2;
+let canopy=new THREE.Mesh(new THREE.SphereGeometry(2.25,18,10,0,Math.PI*2,0,Math.PI*.52),M(0xd84b37));canopy.scale.y=.55;canopy.position.y=2.5;parachute.add(canopy);
+for(let sx of [-1.2,1.2])for(let sz of [-.8,.8]){let cord=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,3.1,5),M(0xe8e0cf));cord.position.set(sx*.65,.9,sz*.55);cord.rotation.z=sx*.18;parachute.add(cord)}
+
+const bots=[];function bot(x,z){let g=new THREE.Group();scene.add(g);let b=new THREE.Mesh(new THREE.CapsuleGeometry(.44,.82,4,8),enemyMat);b.position.y=1.2;g.add(b);let h=new THREE.Mesh(new THREE.SphereGeometry(.29,10,8),skin);h.position.y=2;g.add(h);bots.push({g,hp:100,alive:true,shot:1+Math.random()*2,dir:new THREE.Vector3()})}
+[[-9,-23],[10,-26],[-30,2],[31,6],[-12,34],[13,37],[0,-44],[38,-25]].forEach(p=>bot(...p));
+const pickups=[];function loot(x,z,type){let color=type==='med'?0x44d77b:type==='ammo'?0xe7c33c:0x69b7ed;let o=mesh(new THREE.BoxGeometry(.8,.55,.8),M(color),x,.5,z);pickups.push({o,type})}
+loot(-5,8,'ammo');loot(8,3,'med');loot(15,-6,'ammo');loot(-15,-4,'med');
+let zone=mesh(new THREE.TorusGeometry(44,.18,8,100),M(0x49b8ff),0,.3,0);zone.rotation.x=Math.PI/2;
+let yaw=0,pitch=-.12,move={x:0,y:0},ammo=30,reserve=120,hp=200,kills=0,medkits=1,zoneTime=90,started=false,dead=false,fireTimer=0,clock=new THREE.Clock();
+const ray=new THREE.Raycaster();const vF=new THREE.Vector3(),vR=new THREE.Vector3(),v=new THREE.Vector3();
+function hud(){document.querySelector('#hp').style.width=(hp/200*100)+'%';document.querySelector('#hpnum').textContent='HP '+hp;document.querySelector('#stats').innerHTML=`CÒN SỐNG: ${bots.filter(b=>b.alive).length+1}<br>HẠ GỤC: ${kills}`;document.querySelector('#weapon').innerHTML=`AK<br>${ammo}/${reserve}`}
+function say(t){let el=document.querySelector('#toast');el.textContent=t;setTimeout(()=>{if(el.textContent===t)el.textContent=''},1400)}
+function shoot(){if(!started||dead)return;if(ammo<=0){say('HẾT ĐẠN!');return}ammo--;ray.setFromCamera(new THREE.Vector2(0,0),camera);let objs=[];for(let b of bots)if(b.alive)b.g.traverse(o=>{if(o.isMesh)objs.push(o)});let hit=ray.intersectObjects(objs,false)[0];if(hit){let target=bots.find(b=>b.alive&&hit.object.parent===b.g);if(!target)target=bots.find(b=>b.alive&&hit.object.getWorldPosition(new THREE.Vector3()).distanceTo(b.g.position)<1.5);if(target){target.hp-=50;if(target.hp<=0){target.alive=false;target.g.visible=false;kills++;say('HẠ GỤC ĐỐI THỦ!');hud()}}}hud()}
+function reload(){let n=Math.min(30-ammo,reserve);ammo+=n;reserve-=n;hud()}
+document.querySelector('#fire').onpointerdown=e=>{e.preventDefault();shoot()};document.querySelector('#reload').onpointerdown=e=>{e.preventDefault();reload()};
+document.querySelector('#jump').onpointerdown=e=>{e.preventDefault();if(player.position.y<.05)jump=6.8};
+document.querySelector('#med').onpointerdown=e=>{e.preventDefault();if(medkits>0&&hp<200){medkits--;hp=Math.min(200,hp+70);hud();say('ĐÃ DÙNG TÚI CỨU THƯƠNG')}};
+let jump=0,parachuting=true;const joy=document.querySelector('#joy'),stick=document.querySelector('#stick');let jid=null;
+function joyMove(e){let r=joy.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),m=42;if(l>m){dx*=m/l;dy*=m/l}stick.style.transform=`translate(${dx}px,${dy}px)`;move.x=dx/m;move.y=dy/m}
+joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);joyMove(e)};joy.onpointermove=e=>{if(e.pointerId===jid)joyMove(e)};function joyEnd(e){if(e.pointerId===jid){jid=null;move={x:0,y:0};stick.style.transform='translate(0,0)'}}joy.onpointerup=joyEnd;joy.onpointercancel=joyEnd;
+let look=null,lx=0,ly=0;renderer.domElement.onpointerdown=e=>{if(e.clientX<innerWidth*.38||e.clientY>innerHeight-180)return;look=e.pointerId;lx=e.clientX;ly=e.clientY;renderer.domElement.setPointerCapture(look)};
+renderer.domElement.onpointermove=e=>{if(e.pointerId===look){yaw-=(e.clientX-lx)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-ly)*.003,-.6,.3);lx=e.clientX;ly=e.clientY}};renderer.domElement.onpointerup=()=>look=null;
+let chosenColor=0x506544;
+document.querySelectorAll('.char').forEach(btn=>btn.onclick=()=>{
+ document.querySelectorAll('.char').forEach(x=>x.classList.remove('active'));btn.classList.add('active');
+ chosenColor=new THREE.Color(btn.dataset.color).getHex();torso.material=M(chosenColor);
+});
+document.querySelector('#play').onclick=()=>{started=true;parachuting=true;document.querySelector('#start').style.display='none';say('NHẢY DÙ! HƯỚNG ĐẾN KHU VỰC AN TOÀN');clock.start()};
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);
+if(started&&!dead){zoneTime-=dt;if(zoneTime<=0){zoneTime=90;zone.scale.multiplyScalar(.91);say('VÒNG BO ĐANG THU HẸP!')}document.querySelector('#zone').textContent='VÒNG BO: '+Math.ceil(zoneTime)+' giây';
+vF.set(-Math.sin(yaw),0,-Math.cos(yaw));vR.set(Math.cos(yaw),0,-Math.sin(yaw));v.copy(vF).multiplyScalar(-move.y).addScaledVector(vR,move.x);if(v.lengthSq()>1)v.normalize();player.position.addScaledVector(v,dt*(parachuting?5.5:7));player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);player.position.z=THREE.MathUtils.clamp(player.position.z,-48,48);if(v.lengthSq()>.01)player.rotation.y=Math.atan2(-v.x,-v.z);
+if(parachuting){player.position.y=Math.max(0,player.position.y-dt*2.5);parachute.visible=player.position.y>0.15;if(player.position.y<=0.15){parachuting=false;parachute.visible=false;say('ĐÃ TIẾP ĐẤT! NHẶT VŨ KHÍ VÀ SINH TỒN')}}else{player.position.y+=jump*dt;jump-=18*dt;if(player.position.y<0){player.position.y=0;jump=0}}
+let target=new THREE.Vector3(player.position.x,player.position.y+1.5,player.position.z);camera.position.lerp(target.clone().add(new THREE.Vector3(Math.sin(yaw)*8,parachuting?5.2:3.3+pitch*3,Math.cos(yaw)*8)),.14);camera.lookAt(target.clone().add(new THREE.Vector3(0,pitch*4,0)));
+for(let b of bots)if(b.alive){let d=b.g.position.distanceTo(player.position);b.shot-=dt;if(d>5&&d<30){let dir=player.position.clone().sub(b.g.position).setY(0).normalize();b.g.position.addScaledVector(dir,dt*.9);b.g.rotation.y=Math.atan2(-dir.x,-dir.z)}if(d<24&&b.shot<=0){b.shot=2.4+Math.random()*1.5;if(Math.random()<.45){hp=Math.max(0,hp-7);hud();if(hp<=0){dead=true;say('BẠN ĐÃ BỊ LOẠI!')}}}}
+for(let i=pickups.length-1;i>=0;i--){let p=pickups[i];if(player.position.distanceTo(p.o.position)<2){if(p.type==='ammo')reserve+=60;else medkits++;scene.remove(p.o);pickups.splice(i,1);hud();say(p.type==='ammo'?'NHẶT ĐƯỢC ĐẠN':'NHẶT ĐƯỢC TÚI CỨU THƯƠNG')}}
+let dist=Math.hypot(player.position.x,player.position.z);if(dist>43){hp=Math.max(0,hp-8*dt);hud();if(hp<=0){dead=true;say('BẠN ĐÃ Ở NGOÀI VÒNG BO!')}}
+if(bots.every(b=>!b.alive)){say('CHIẾN THẮNG! BẠN LÀ NGƯỜI SỐNG SÓT CUỐI CÙNG');dead=true}
+}
+renderer.render(scene,camera)}
+loop();hud();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
